@@ -1,0 +1,263 @@
+---
+title: "R Notebook"
+output: html_notebook
+---
+
+This is an [R Markdown](http://rmarkdown.rstudio.com) Notebook. When you execute code within the notebook, the results appear beneath the code. 
+
+Try executing this chunk by clicking the *Run* button within the chunk or by placing your cursor inside it and pressing *Cmd+Shift+Enter*. 
+
+```{r}
+plot(cars)
+```
+
+Add a new chunk by clicking the *Insert Chunk* button on the toolbar or by pressing *Cmd+Option+I*.
+
+When you save the notebook, an HTML file containing the code and output will be saved alongside it (click the *Preview* button or press *Cmd+Shift+K* to preview the HTML file). 
+
+The preview shows you a rendered HTML copy of the contents of the editor. Consequently, unlike *Knit*, *Preview* does not run any R code chunks. Instead, the output of the chunk when it was last run in the editor is displayed.
+
+
+# PROBLEM SET 4: ORDINAL OUTCOMES
+# Dependent Variable (DV): five-category ordinal variable based on "ft_immig"
+# Independent Variable (IV): Democratic Party thermometer "ft_dem"
+
+# Question (a)
+# Load the data - create the 5-category dependent variable 
+```{r}
+
+# Load the dataset
+data <- read.csv("thermometers_hw04.csv")
+
+# clean the datasest
+# Keep only respondents with non-missing values
+# for both immigration and Democratic Party thermometers
+data <- data[
+  !is.na(data$ft_immig) & !is.na(data$ft_dem), # "is.na": check whether a value is missing
+] 
+
+# =======================================================
+# create a five-category ordinal variable
+# from the immigration feeling thermometer
+data$immig_ord <- cut( #cut = divides a numerical variable into categories
+  data$ft_immig,
+  breaks = c(0, 20, 40, 60, 80, 101), # create five intervals
+  labels = 1:5,
+  right = FALSE # each interval includes its lower boundary but excludes its upper boundary
+)
+
+# convert the categories into numeric values from 1 to 5
+data$immig_ord <- as.numeric(as.character(data$immig_ord)) 
+
+# verify the new ordinal variable & check the data structure
+table(data$immig_ord)
+str(data$immig_ord)
+
+# =======================================================
+
+# regress the ordinal variable on "ft_dem"
+model_a <- lm(immig_ord ~ ft_dem, data = data)
+summary(model_a)
+
+# Extract the slope coefficient
+coef(model_a)["ft_dem"]
+
+```
+
+# Answer: To analyze, a five-category ordinal dependent variable from the immigration feeeling thermometer is constructed. This specifically involved assigning values of 1 to 5 to the thermometer intervals 0-19, 20-39, 40-59, 60-70, and 80-100, respectively. During the process, missing values in either "ft_immig" or "ft_dem" are excluded, and this leaves the sample containing 4,624 respondents.
+
+# Based on the sample, an OLS regression of the ordinal immigration attitude variable on the Democratic Party thermometer is estimated. Consequently, the estimated slope indicated positive coefficient, indicating that a one-point increase in the Democratic Party thermometer is associated with a 0.016-category increase in the predicted immigration attitude score, on average. Equivalently, a 10-point increase in "ft_dem" is associated with an approximately 0.16-category increase. In terms of R-squared, the model indicated 0.1935, which suggest that "ft_dem" explains approximately 19.35% of the variation in the numerical ordinal outcome.
+
+# Overall, these findings indicate a statistically significant positive association between warmer feelings toward the Democratic Party and warmer feelings toward immigrants. However, because the dependent variable is ordinal, the OLS coefficient assumes equal numerical spacing between adjacent categories and does not directly represent a change in the probability of belonging to any particular category.
+
+# ==============================================================================
+
+# Question (b)
+# create four binary variables corresponding to thresholds k = 2,3,4,5
+# regress each binary variable on "ft_dem"
+# compare the four estimated slopes
+# explain their mathematical relationship to the OLS slope from Question (a)
+```{r}
+
+# create four binary dependent variables
+# each variable equals 1 when immig_ord >= k and 0 otherwise
+data$immig_ge2 <- as.integer(data$immig_ord >= 2)
+data$immig_ge3 <- as.integer(data$immig_ord >= 3)
+data$immig_ge4 <- as.integer(data$immig_ord >= 4)
+data$immig_ge5 <- as.integer(data$immig_ord >= 5)
+
+# ======================================================
+
+# estimate four linear probability models
+model_b2 <- lm(immig_ge2 ~ ft_dem, data = data)
+model_b3 <- lm(immig_ge3 ~ ft_dem, data = data)
+model_b4 <- lm(immig_ge4 ~ ft_dem, data = data)
+model_b5 <- lm(immig_ge5 ~ ft_dem, data = data)
+
+# ====================================================
+
+# extract the slopes on "ft_dem"
+slopes_b <- c(
+  "Y >= 2" = coef(model_b2)["ft_dem"],
+  "Y >= 3" = coef(model_b3)["ft_dem"],
+  "Y >= 4" = coef(model_b4)["ft_dem"],
+  "Y >= 5" = coef(model_b5)["ft_dem"]
+)
+
+print(slopes_b)
+
+# ===================================================
+
+# compare their sum with the OLS slope from (a)
+slope_a <- unname(coef(model_a)["ft_dem"])
+
+sum_slopes_b <- sum(slopes_b)
+
+print(slope_a)
+print(sum_slopes_b)
+
+# verify that the sum equals the slope from (a)
+all.equal(
+  unname(sum_slopes_b),
+  slope_a
+)
+
+```
+
+# Answer: In this stage, four binary dependent variables, respectively, indicating whether the immigration attitude category is equal to or greater than 2, 3, 4, and 5 is constructed. Then, the four separate linear probability models using "ft_dem" as the independent variable is estimated.
+
+# Specifically, the estimated slopes are 0.002099 for those equal to or bigger than 2, 0.003395 for those equal to or bigger than 3, 0.005730 for those equal to or bigger than 4, and 0.004789 for those equal to or bigger than 5. As indicated, all four coefficients are positive, implying that warmer feelings toward the Democratic Party are associated with higher predicted probabilities of reaching each immigration attitude threshold. However, the estimated slopes differed in magnitude, with the largest coefficient happening at those equal or bigger than 4 and the smallest happening at those equal to or bigger than 2. These overall suggest that the association between "ft_dem" and immigration attitudes varies across thresholds, although the numerical differences alone do not establish statistically significant differences between the slopes.
+
+# Notably, the sum of the four slopes equals 0.016013, which is identical to the OLS slope estimated in Question (a). This equality follows because the original five-category ordinal variable can be expressed as one plus the sum of its four cumulative binary indicators. Thus, the OLS slope from Question (a) represents the sum of the threshold-specific associations estimated in Question (b). 
+
+# ==============================================================================
+
+# Question (c)
+# plot the residuals against the fitted values for the model in (a)
+# plot the residuals against the fitted values for the binary model with k = 3
+# assessing whether the variance of the errors constant = heteroskedasticity
+```{r}
+
+# Plot One: Ordinal outcome model from (a)
+plot(
+  fitted(model_a),
+  resid(model_a),
+  main = "Ordinal model: Residuals vs. Fitted",
+  xlab = "Fitted values",
+  ylab = "Residuals",
+  pch = 16,
+  col = rgb(0, 0, 0, 0.25)
+)
+
+# Add a reference line at residual = 0
+abline(h = 0, col = "red", lty = 2)
+
+# ================================================
+
+# Plot Two: Binary model with k = 3
+plot (
+  fitted(model_b3),
+  resid(model_b3),
+  main = "Binary model (k = 3): Residuals vs. Fitted",
+  xlab = "Fitted values",
+  ylab = "Residuals",
+  pch = 16,
+  col = rgb(0, 0, 0, 0.25)
+)
+
+# Add a reference line at residual = 0
+abline(h = 0, col = "red", lty = 2)
+
+```
+
+# Answer: First, in terms of the ordinal OLS model in Question (a), the residual-versus-fitted plot displays five downward-sloping parallel bands, corresponding to the five possible values of the dependent variable. This pattern is possible because each residual equals the observed category minus its fitted value. The bounded and discrete nature of the outcome constrains the possible residuals, and the residual distribution appears to change across fitted values. However, the five-band pattern alone does not conclusively demonstrate non-constant error variance.
+
+# For the binary linear probability model with k = 3, the residual plot displays two downward-sloping parallel bands, corresponding to the outcomes of 0 and 1. The fitted probabilities range approximately from 0.66 to 1.00. Because the conditional variance of a binary outcome is p(1-p), the error variance depends on the probability of the outcome occuring. When the probability increases toward one, the conditional variance decreases. Thus, unlike the ordinal model, the binary model provides a direct theoretical reason to expect heteroskedasticity when the outcome probability varies with the independent variable.
+
+# Overall, these plots illustrate how discrete and bounded dependent variables produce systematic residual patterns and why the constant-variance assumption can be problematic, particularly for linear probability models. 
+
+# ==============================================================================
+
+# Question (d)
+# create ordinal dependent variables with K = 3, 5, 10, 50 ,100 categories
+# run an OLS regression for each categorization
+# rescale each regression coefficient to the original 0-100 thermometer scale
+# compare the rescaled coefficients and R-squared values with a regression using the original "ft_immig"
+# explain what happens as the number of categories increases
+# : when we convert a continuous variable into increasingly fine ordinal categories, do our regression results become closer to those from the original continuous variable?
+```{r}
+
+# Step 1: specify the number of categories
+K_values <- c(3, 5, 10, 50, 100)
+
+# Step 2: create an empty table to store regression results
+results_d <- data.frame(
+  K = K_values,
+  Rescaled_Slope = NA_real_,
+  R_squared = NA_real_
+)
+
+# Step 3: Loop over the different numbers of categories
+for (i in seq_along(K_values)) { # "for": repeat a set of commands 
+  #seq_along(K_values) : generate the position of the elements
+  # Number of categories in this iteration
+  K <- K_values[i]
+
+  # divide the thermometer into K categories
+  # convert ft_immig into K equal-width categories
+  # cap at K so a thermometer score of 100 stays
+  # in the highest category
+  data$immig_category <- pmin(
+    floor(data$ft_immig / (100 / K)) + 1,
+    K
+  )
+
+# Regress the category number of ft_dem
+model_k <- lm(immig_category ~ ft_dem, data = data)
+
+# extract and rescale the slope
+slope_k <- coef(model_k) ["ft_dem"] * (100 / K)
+
+# store the rescaled slope
+results_d$Rescaled_Slope[i] <- slope_k
+
+# store R-squared
+results_d$R_squared[i] <- summary(model_k)$r.squared
+}
+
+# Step 4: estimate the regression using the raw thermometer
+model_raw <- lm(ft_immig ~ ft_dem, data = data)
+
+# extract raw thermometer coefficient and R-squared
+raw_slope <- coef(model_raw)["ft_dem"]
+raw_r2 <- summary(model_raw)$r.squared
+
+# Step 5: Add raw thermometer results for comparison
+results_d <- rbind(
+  results_d,
+  data.frame(
+    K = NA,
+    Rescaled_Slope = raw_slope,
+    R_squared = raw_r2
+  )
+)
+
+# Label the models
+results_d$Model <- c(
+  paste0("K = ", K_values),
+  "Raw thermometer"
+)
+
+# Display comparison table
+print(results_d[, c("Model", "Rescaled_Slope", "R_squared")],
+      row.names = FALSE)
+
+```
+
+# Answer: In this section, the immigration feeling thermometer ("ft_immig") is divided into K = 3, 5, 10, 50, and 100 equal-width categories and estimate separate OLS regressions of the category number on ft_dem. Then, each estimate slope is re-scaled by multiplying it by 100/K and comparing the results with a regression using the original immigration thermometer.
+
+# More specifically, the re-scaled slopes increase from 0.3000 (K=3) to 0.3203 (K=5), 0.3344 (K=10), 0.3517 (K=50), and 0.3527 (K=100), approaching the raw thermometer slope of 0.3541. Likewise, R-squared increases from 0.1796 (K=3) to 0.2045 (K=100), approaching the raw regression's R-squared of 0.2046.
+
+# Together, these results indicate that both the re-scaled slope and R-squared converge toward the estimates obtained using the original continuous outcome, as the number of categories increases. This occurs because finer categorization preserves more information about respondents' original thermometer scores, reducing the distortion introduced by grouping observations into broad categories. 
+
+# Overall, the findings suggest that treating ordinal data as numeric can provide a reasonable approximation to continuous-variable regression when there are many categories with meaningful equal spacing. However, this does not necessarily extend to naturally ordinal variables with few categories or unknown distances between adjacent categories, where numerical coding may impose assumptions that are not justified by the measurement scale. 
